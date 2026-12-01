@@ -26,9 +26,9 @@ resources:
 # Release = bump newTag here (after docker push / minikube image load) and re-run deploy.ps1.
 images:
   - name: guptasunil05/life-claim-backend
-    newTag: v1.0.0
+    newTag: v1.0.1
   - name: guptasunil05/life-claim-frontend
-    newTag: v1.0.0
+    newTag: v1.0.1
   - name: guptasunil05/life-claim-rules
     newTag: v1.0.0
 
