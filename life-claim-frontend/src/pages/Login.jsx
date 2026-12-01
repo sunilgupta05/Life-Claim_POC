@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import RecaptchaField from '../components/RecaptchaField'
+import ImageCaptcha from '../components/ImageCaptcha'
 import authService from '../services/authService'
 import {
   postLoginPath,
@@ -93,6 +94,9 @@ export default function Login() {
   const [errors,    setErrors]    = useState({ username:'', password:'', captcha:'', general:'' })
   const [captchaOk, setCaptchaOk] = useState(false)
   const [captchaUnavailable, setCaptchaUnavailable] = useState(false)
+  // POC/SIT: self-hosted image challenge. Holds the one-time pass token once solved.
+  const [imgCaptchaToken, setImgCaptchaToken] = useState('')
+  const [imgCaptchaKey, setImgCaptchaKey] = useState(0)
   const [captchaRemountKey, setCaptchaRemountKey] = useState(0)
   const [shake,     setShake]     = useState(false)
   const [mounted,   setMounted]   = useState(false)
@@ -138,8 +142,8 @@ export default function Login() {
     if (!form.username.trim()) e.username = 'Username is required'
     if (!form.password) e.password = 'Password is required'
     else if (form.password.length < 4) e.password = 'Password too short'
-    const token = recaptchaRef.current?.getToken?.() || ''
-    if (!captchaUnavailable && !token) e.captcha = 'Please complete the reCAPTCHA check'
+    const token = imgCaptchaToken || recaptchaRef.current?.getToken?.() || ''
+    if (!captchaUnavailable && !token) e.captcha = 'Please complete the captcha check'
     setErrors(e)
     return !e.username && !e.password && !e.captcha
   }
@@ -172,7 +176,9 @@ export default function Login() {
     }
     if (!validate()) { triggerShake(); return }
     setLoading(true); setErrors({ username:'', password:'', captcha:'', general:'' })
-    const captchaToken = captchaUnavailable
+    const captchaToken = imgCaptchaToken
+      ? imgCaptchaToken
+      : captchaUnavailable
       ? CAPTCHA_UNAVAILABLE
       : (recaptchaRef.current?.getToken?.() || '')
     try {
@@ -200,10 +206,20 @@ export default function Login() {
       } else if (/concurrent login/i.test(msg)) {
         sessionStorage.setItem('auth_logout_reason', 'concurrent')
       }
-      setErrors(p => ({ ...p, general: msg, captcha: 'Please complete the reCAPTCHA check again' }))
-      setCaptchaUnavailable(false)
-      setCaptchaOk(false)
-      setCaptchaRemountKey((k) => k + 1)
+      if (CAPTCHA_LOAD_FALLBACK) {
+        // Image challenge: clear the solved token and remount the widget so the
+        // user re-verifies (mirrors reCAPTCHA resetting after a failed login).
+        setErrors(p => ({ ...p, general: msg, captcha: '' }))
+        setImgCaptchaToken('')
+        setCaptchaOk(false)
+        setCaptchaUnavailable(false)
+        setImgCaptchaKey((k) => k + 1)
+      } else {
+        setErrors(p => ({ ...p, general: msg, captcha: 'Please complete the reCAPTCHA check again' }))
+        setCaptchaUnavailable(false)
+        setCaptchaOk(false)
+        setCaptchaRemountKey((k) => k + 1)
+      }
       triggerShake()
     } finally { setLoading(false) }
   }
@@ -385,35 +401,43 @@ export default function Login() {
             </div>
 
             <div style={{ marginBottom:'22px' }}>
-              <RecaptchaField
-                key={captchaRemountKey}
-                ref={recaptchaRef}
-                remountKey={captchaRemountKey}
-                disabled={loading || success}
-                onReady={() => { setCaptchaOk(true); setErrors(p => ({ ...p, captcha:'' })) }}
-                onReset={() => { setCaptchaOk(false) }}
-                onExpired={() => { setCaptchaOk(false); setErrors(p => ({ ...p, captcha:'reCAPTCHA expired — please verify again' })) }}
-                onError={() => {
-                  setCaptchaOk(false)
-                  if (CAPTCHA_LOAD_FALLBACK) {
-                    setCaptchaUnavailable(true)
-                    setErrors(p => ({ ...p, captcha:'' }))
-                  } else {
+              {CAPTCHA_LOAD_FALLBACK ? (
+                // POC/SIT: self-hosted "select all images with X" challenge,
+                // verified server-side. Works on any network (no Google needed).
+                <ImageCaptcha
+                  key={imgCaptchaKey}
+                  onVerified={(tok) => {
+                    setImgCaptchaToken(tok); setCaptchaOk(true)
+                    setCaptchaUnavailable(false); setErrors(p => ({ ...p, captcha:'' }))
+                  }}
+                  onReset={() => { setImgCaptchaToken(''); setCaptchaOk(false) }}
+                  onError={() => {
+                    // Challenge endpoint unreachable — fall back to POC bypass so
+                    // the demo is never hard-blocked.
+                    setCaptchaUnavailable(true); setErrors(p => ({ ...p, captcha:'' }))
+                  }}
+                />
+              ) : (
+                <RecaptchaField
+                  key={captchaRemountKey}
+                  ref={recaptchaRef}
+                  remountKey={captchaRemountKey}
+                  disabled={loading || success}
+                  onReady={() => { setCaptchaOk(true); setErrors(p => ({ ...p, captcha:'' })) }}
+                  onReset={() => { setCaptchaOk(false) }}
+                  onExpired={() => { setCaptchaOk(false); setErrors(p => ({ ...p, captcha:'reCAPTCHA expired — please verify again' })) }}
+                  onError={() => {
+                    setCaptchaOk(false)
                     setCaptchaUnavailable(false)
                     setErrors(p => ({
                       ...p,
                       captcha:'reCAPTCHA could not load. Allow google.com / recaptcha.net or set VITE_RECAPTCHA_SITE_KEY.',
                     }))
-                  }
-                }}
-              />
+                  }}
+                />
+              )}
               {errors.captcha && (
                 <div style={{ fontSize:'12px', fontWeight:600, color: T.danger, marginTop:'6px' }}>{errors.captcha}</div>
-              )}
-              {captchaUnavailable && CAPTCHA_LOAD_FALLBACK && (
-                <div style={{ fontSize:'11px', color: T.textMuted, marginTop:'6px' }}>
-                  reCAPTCHA unavailable on this network — you can still sign in (POC/SIT bypass).
-                </div>
               )}
             </div>
 

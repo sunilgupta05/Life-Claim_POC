@@ -50,6 +50,17 @@ function asJson(value, fallback) {
   }
 }
 
+// Older uploads stored an absolute URL (http://host/branding/foo.png) which
+// breaks behind the proxy. Normalize any such value back to a root-relative
+// "/branding/..." path so existing rows self-heal on read (no DB write needed).
+function normalizeLogoPath(value) {
+  const v = (value || '').trim();
+  if (!v) return DEFAULTS.logoPath;
+  const i = v.indexOf('/branding/');
+  if (/^https?:\/\//i.test(v) && i !== -1) return v.slice(i);
+  return v;
+}
+
 function mapRow(row) {
   return {
     name: row.ORG_NAME || DEFAULTS.name,
@@ -59,7 +70,7 @@ function mapRow(row) {
     email: row.SUPPORT_EMAIL || DEFAULTS.email,
     phone: row.SUPPORT_PHONE || DEFAULTS.phone,
     website: row.WEBSITE || DEFAULTS.website,
-    logoPath: row.LOGO_PATH || DEFAULTS.logoPath,
+    logoPath: normalizeLogoPath(row.LOGO_PATH),
     locale: row.LOCALE || DEFAULTS.locale,
     enabledModules: asJson(row.ENABLED_MODULES, DEFAULTS.enabledModules),
     colors: { ...DEFAULTS.colors, ...asJson(row.BRAND_COLORS, {}) },

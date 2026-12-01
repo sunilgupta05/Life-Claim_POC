@@ -16,6 +16,43 @@ import { resolveDisplayRole, SUPERUSER_LABEL } from '../util/superuserRole'
 import { visibleModules, hydrateModules } from '../config/moduleRegistry'
 import { COMPANY } from '../config/companyBrand'
 import accessControlService from '../services/accessControlService'
+
+/**
+ * Sidebar brand mark. Shows the org's uploaded logo (COMPANY.logoPath) in a white
+ * chip; if no logo is set or it fails to load, falls back to the Shield icon on the
+ * brand-gradient tile. This is what makes a logo uploaded in Superuser → Branding
+ * actually appear in the app header.
+ */
+function SidebarBrandMark({ primary }) {
+  const [broken, setBroken] = useState(false)
+  const showLogo = !!COMPANY.logoPath && !broken
+  if (showLogo) {
+    return (
+      <div style={{
+        width: '34px', height: '34px', borderRadius: '10px', flexShrink: 0,
+        background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,0.25)',
+      }}>
+        <img
+          src={COMPANY.logoPath}
+          alt={COMPANY.name}
+          onError={() => setBroken(true)}
+          style={{ maxWidth: '88%', maxHeight: '88%', objectFit: 'contain', display: 'block' }}
+        />
+      </div>
+    )
+  }
+  return (
+    <div style={{
+      width: '34px', height: '34px', borderRadius: '10px', flexShrink: 0,
+      background: `linear-gradient(135deg, ${primary} 0%, #2563EB 100%)`,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      boxShadow: '0 4px 14px rgba(29,78,216,0.35)',
+    }}>
+      <Shield size={16} color="#fff" />
+    </div>
+  )
+}
 import { mapDashboardActivities } from '../util/mapDashboardActivity'
 import { getActivityStyle } from '../util/activityStyles'
 
@@ -186,18 +223,11 @@ export default function AppLayout({ children, pageTitle, pageSubtitle }) {
           padding: showWideSidebar ? '0 18px' : '0 16px', flexShrink: 0,
           borderBottom: `1px solid ${T.sidebarBorder}`,
         }}>
-          <div style={{
-            width: '34px', height: '34px', borderRadius: '10px', flexShrink: 0,
-            background: `linear-gradient(135deg, ${T.primary} 0%, #2563EB 100%)`,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: '0 4px 14px rgba(29,78,216,0.35)',
-          }}>
-            <Shield size={16} color="#fff" />
-          </div>
+          <SidebarBrandMark key={COMPANY.logoPath} primary={T.primary} />
           {showWideSidebar && (
             <div style={{ minWidth: 0 }}>
-              <div style={{ color: '#fff', fontWeight: 800, fontSize: '14px', letterSpacing: '-0.02em' }}>DH Digital</div>
-              <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.1em' }}>Life Claims</div>
+              <div style={{ color: '#fff', fontWeight: 800, fontSize: '14px', letterSpacing: '-0.02em' }}>{COMPANY.name}</div>
+              <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.1em' }}>{COMPANY.product}</div>
             </div>
           )}
         </div>

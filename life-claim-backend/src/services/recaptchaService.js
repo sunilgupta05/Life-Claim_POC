@@ -1,6 +1,7 @@
 const axios = require('axios');
 const appConfig = require('../config/configService');
 const logger = require('../config/logConfig');
+const imageCaptchaService = require('./imageCaptchaService');
 
 const CAPTCHA_UNAVAILABLE_TOKEN = '__CAPTCHA_UNAVAILABLE__';
 const RECAPTCHA_TEST_SECRET_FALLBACK = '6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe';
@@ -25,6 +26,15 @@ const CAPTCHA_BYPASS_ALLOWED =
  * @throws Error with .status for HTTP mapping
  */
 async function verifyRecaptchaToken(captchaToken) {
+  // Self-hosted image challenge (imgcap:...) — verified server-side when it was
+  // solved; a valid, unexpired, single-use pass token is accepted here.
+  if (typeof captchaToken === 'string' && captchaToken.startsWith(imageCaptchaService.PASS_PREFIX)) {
+    if (imageCaptchaService.consumePassToken(captchaToken)) return;
+    const err = new Error('Captcha verification failed. Please solve the challenge again.');
+    err.status = 400;
+    throw err;
+  }
+
   const recaptchaSecret =
     process.env.RECAPTCHA_SECRET_KEY || RECAPTCHA_TEST_SECRET_FALLBACK;
 

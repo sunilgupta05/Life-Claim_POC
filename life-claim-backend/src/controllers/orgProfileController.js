@@ -117,7 +117,13 @@ const uploadLogo = (req, res) => {
       });
     }
     if (!req.file) return res.status(400).json({ message: 'No logo file received (field name must be "logo").' });
-    const logoPath = `${req.protocol}://${req.get('host')}/branding/${req.file.filename}`;
+    // Store a ROOT-RELATIVE path, not an absolute URL. An absolute URL baked from
+    // req.get('host') breaks behind the frontend proxy (the backend's host — e.g.
+    // "backend:3010" or "localhost:3010" — is not what the browser can reach), and
+    // an http:// URL on an https page is blocked as mixed content. A relative
+    // "/branding/<file>" resolves against the page origin and is forwarded to the
+    // backend by the nginx (prod) and Vite (dev) "/branding" proxy rules.
+    const logoPath = `/branding/${req.file.filename}`;
     res.json({ message: 'Uploaded', logoPath });
   });
 };

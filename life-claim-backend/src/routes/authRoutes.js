@@ -87,6 +87,21 @@ router.get('/methods', (req, res) => {
   res.json({ method, redirect: isRedirect(method), formLogin: !isRedirect(method) });
 });
 
+// --- Self-hosted image captcha (POC/SIT, no Google dependency). Public, pre-auth.
+const imageCaptcha = require('../services/imageCaptchaService');
+
+/** Issue a fresh "select all images with X" challenge. */
+router.get('/image-captcha', authTokenLimiter, (req, res) => {
+  res.json(imageCaptcha.createChallenge());
+});
+
+/** Verify a submission; on success returns a one-time pass token for login. */
+router.post('/image-captcha/verify', authTokenLimiter, (req, res) => {
+  const { id, selected } = req.body || {};
+  const result = imageCaptcha.verifyChallenge(id, selected);
+  res.status(result.ok ? 200 : 400).json(result);
+});
+
 // Redirect-SSO entry point (SAML / OIDC auth-code). Present + documented, but
 // INERT until an operator configures + enables the IdP (see samlProvider). For
 // non-redirect methods it returns a clear error.

@@ -24,6 +24,13 @@ export default function BrandLogo({ variant = 'desktop', style }) {
       <img
         src={COMPANY.logoPath}
         alt={COMPANY.name}
+        onError={(e) => {
+          // If the configured logo fails to load (e.g. an upload that was removed),
+          // fall back to the bundled default once instead of a broken-image icon.
+          if (e.currentTarget.src.indexOf('/company-logo.png') === -1) {
+            e.currentTarget.src = '/company-logo.png'
+          }
+        }}
         style={{
           height,
           width: 'auto',

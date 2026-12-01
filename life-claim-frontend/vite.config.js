@@ -53,6 +53,13 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: false,
         },
+        // Uploaded branding assets (logo) are served by the backend; proxy them
+        // so an uploaded logo loads in dev too (otherwise Vite 404s /branding/*).
+        '/branding': {
+          target: proxyTarget,
+          changeOrigin: true,
+          secure: false,
+        },
       },
     },
     // Vitest config (roadmap 0.5 — test harness skeleton). Picked up by Vitest
